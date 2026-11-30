@@ -53,7 +53,19 @@ async function addExif(webpBuffer) {
     return image.save(null);
 }
 
+async function setReaction(sock, chatId, message, emoji) {
+    try {
+        await sock.sendMessage(chatId, {
+            react: { text: emoji, key: message.key }
+        });
+    } catch (error) {
+        console.error('[STICKER] Failed to set reaction:', error.message);
+    }
+}
+
 async function stickerCommand(sock, chatId, message) {
+    await setReaction(sock, chatId, message, '⏳');
+
     let targetMessage = message;
 
     if (message.message?.extendedTextMessage?.contextInfo?.quotedMessage) {
@@ -73,6 +85,7 @@ async function stickerCommand(sock, chatId, message) {
         || targetMessage.message?.documentMessage;
 
     if (!mediaMessage) {
+        await setReaction(sock, chatId, message, '❌');
         await sock.sendMessage(chatId, {
             text: 'Please reply to an image/video with .sticker, or send an image/video with .sticker as the caption.'
         }, { quoted: message });
@@ -89,6 +102,7 @@ async function stickerCommand(sock, chatId, message) {
         });
 
         if (!mediaBuffer) {
+            await setReaction(sock, chatId, message, '❌');
             await sock.sendMessage(chatId, { text: 'Failed to download media. Please try again.' }, { quoted: message });
             return;
         }
@@ -112,7 +126,10 @@ async function stickerCommand(sock, chatId, message) {
                     quoted: message
                 });
 
-                if (sent) return;
+                if (sent) {
+                    await setReaction(sock, chatId, message, '✅');
+                    return;
+                }
             } catch (error) {
                 console.error('[STICKER] Sound sticker failed, falling back:', error.message);
             }
@@ -153,8 +170,10 @@ async function stickerCommand(sock, chatId, message) {
 
         const finalBuffer = await addExif(webpBuffer);
         await sock.sendMessage(chatId, { sticker: finalBuffer }, { quoted: message });
+        await setReaction(sock, chatId, message, '✅');
     } catch (error) {
         console.error('Error in sticker command:', error.message);
+        await setReaction(sock, chatId, message, '❌');
         await sock.sendMessage(chatId, {
             text: 'Failed to create sticker! Make sure ffmpeg is installed for video stickers, then try again.'
         }, { quoted: message });
