@@ -98,9 +98,9 @@ check('resolusi tetap 512x512 (syarat WhatsApp)', () => {
     assert.ok(!source.includes('size: 320'));
 });
 
-check('batas ukuran animasi 16 MB', () => {
-    assert.strictEqual(settings.soundStickerMaxBytes, 16 * 1024 * 1024);
-    assert.strictEqual(maxStickerBytes(), 16 * 1024 * 1024);
+check('batas ukuran animasi 1 MB', () => {
+    assert.strictEqual(settings.soundStickerMaxBytes, 1024 * 1024);
+    assert.strictEqual(maxStickerBytes(), 1024 * 1024);
     assert.ok(source.includes('ENCODE_QUALITIES'));
 });
 
@@ -108,7 +108,7 @@ check('batas ukuran bisa diubah lewat settings', () => {
     settings.soundStickerMaxBytes = 4 * 1024 * 1024;
     assert.strictEqual(maxStickerBytes(), 4 * 1024 * 1024);
     settings.soundStickerMaxBytes = 0;
-    assert.strictEqual(maxStickerBytes(), 16 * 1024 * 1024);
+    assert.strictEqual(maxStickerBytes(), 1024 * 1024);
 });
 
 check('fps memakai fps asli video', () => {
