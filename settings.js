@@ -10,9 +10,12 @@ const settings = {
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   commandMode: "public",
   // Batas durasi stiker video bersuara (detik). 0 = ikut durasi video (default).
-  // Isi angka (mis. 30) hanya kalau ingin memotong. FPS ikut video asli; yang
-  // diturunkan lebih dulu quality lalu resolusi agar stiker tetap bisa dirender.
+  // Isi angka (mis. 30) hanya kalau ingin memotong. Nilai ini berlaku untuk
+  // AUDIO; durasi animasi diatur terpisah di bawah.
   soundStickerMaxSeconds: 0,
+  // Durasi animasi stiker (detik). WhatsApp membatasi animasi ~10 detik;
+  // audio tetap mengikuti durasi video penuh.
+  soundStickerAnimationSeconds: 10,
   maxStoreMessages: 20,
   storeWriteInterval: 10000,
   description: "This is a bot for managing group commands and automating tasks.",

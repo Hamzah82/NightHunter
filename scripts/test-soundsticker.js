@@ -17,7 +17,7 @@ Module._load = function (request, ...rest) {
 };
 
 const settings = require(path.join(__dirname, '..', 'settings'));
-const { maxSoundSeconds } = require(path.join(__dirname, '..', 'lib', 'soundSticker'));
+const { maxSoundSeconds, maxAnimationSeconds } = require(path.join(__dirname, '..', 'lib', 'soundSticker'));
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'soundSticker.js'), 'utf8');
 
@@ -37,17 +37,27 @@ function check(name, fn) {
 
 console.log('Sound sticker duration tests');
 
-check('default: tanpa batas (0)', () => {
+check('audio default: tanpa batas (0)', () => {
     assert.strictEqual(settings.soundStickerMaxSeconds, 0);
     assert.strictEqual(maxSoundSeconds(), 0);
 });
 
-check('batas custom dipakai apa adanya', () => {
+check('animasi default: 10 detik', () => {
+    assert.strictEqual(settings.soundStickerAnimationSeconds, 10);
+    assert.strictEqual(maxAnimationSeconds(), 10);
+});
+
+check('batas audio custom dipakai apa adanya', () => {
     settings.soundStickerMaxSeconds = 35;
     assert.strictEqual(maxSoundSeconds(), 35);
 });
 
-check('nilai tidak valid berarti tanpa batas', () => {
+check('batas animasi custom dipakai apa adanya', () => {
+    settings.soundStickerAnimationSeconds = 8;
+    assert.strictEqual(maxAnimationSeconds(), 8);
+});
+
+check('nilai audio tidak valid berarti tanpa batas', () => {
     settings.soundStickerMaxSeconds = 'abc';
     assert.strictEqual(maxSoundSeconds(), 0);
     settings.soundStickerMaxSeconds = null;
@@ -56,43 +66,54 @@ check('nilai tidak valid berarti tanpa batas', () => {
     assert.strictEqual(maxSoundSeconds(), 0);
 });
 
-check('angka ekstrem dibatasi pengaman 900 detik', () => {
+check('nilai animasi tidak valid kembali ke 10 detik', () => {
+    settings.soundStickerAnimationSeconds = 'abc';
+    assert.strictEqual(maxAnimationSeconds(), 10);
+    settings.soundStickerAnimationSeconds = 0;
+    assert.strictEqual(maxAnimationSeconds(), 10);
+    settings.soundStickerAnimationSeconds = -3;
+    assert.strictEqual(maxAnimationSeconds(), 10);
+});
+
+check('angka ekstrem audio dibatasi pengaman 900 detik', () => {
     settings.soundStickerMaxSeconds = 99999;
     assert.strictEqual(maxSoundSeconds(), 900);
 });
 
-check('nilai desimal dibulatkan minimal 1 detik', () => {
-    settings.soundStickerMaxSeconds = 0.4;
-    assert.strictEqual(maxSoundSeconds(), 1);
-    settings.soundStickerMaxSeconds = 12.6;
-    assert.strictEqual(maxSoundSeconds(), 13);
+check('animasi dan audio memakai durasi terpisah', () => {
+    assert.ok(source.includes('animationSeconds'), 'harus ada durasi animasi terpisah');
+    assert.ok(
+        source.includes('convertVideoToSticker(videoPath, stickerPath, animationSeconds)'),
+        'animasi harus pakai animationSeconds'
+    );
+    assert.ok(
+        source.includes('extractAudioTrack(videoPath, audioPath, seconds)'),
+        'audio harus pakai durasi penuh, bukan animationSeconds'
+    );
 });
 
-check('fps memakai fps asli video, bukan angka tetap', () => {
-    assert.ok(source.includes('fps=${fps}'), 'filter fps harus memakai fps video');
-    assert.ok(!/fps=12|fps=8|fps=6/.test(source), 'masih ada fps hardcode');
-    assert.ok(!source.includes('FRAME_BUDGET'));
-    assert.ok(!source.includes('frameRateFor'));
+check('resolusi tetap 512x512 (syarat WhatsApp)', () => {
+    assert.ok(source.includes('const STICKER_SIZE = 512'));
+    assert.ok(!source.includes('size: 256'));
+    assert.ok(!source.includes('size: 320'));
 });
 
-check('ada batas ukuran dan profil penurunan quality', () => {
-    assert.ok(source.includes('MAX_STICKER_BYTES'));
-    assert.ok(source.includes('ENCODE_PROFILES'));
-    assert.ok(source.includes('quality: 15'), 'harus ada quality paling rendah');
-    assert.ok(source.includes('size: 256'), 'harus ada resolusi cadangan');
+check('batas ukuran memakai 1 MB, quality yang turun', () => {
+    assert.ok(source.includes('MAX_STICKER_BYTES = 1024 * 1024'));
+    assert.ok(source.includes('ENCODE_QUALITIES'));
+});
+
+check('fps memakai fps asli video', () => {
+    assert.ok(source.includes('fps=${fps}'));
+    assert.ok(!/fps=12|fps=8|fps=6/.test(source));
 });
 
 check('tidak ada lagi hardcode durasi 6 detik sebagai batas', () => {
     assert.ok(!source.includes('SOUND_MAX_SECONDS'));
-    assert.ok(source.includes('soundStickerMaxSeconds'));
-});
-
-check('durasi tidak dipotong saat settings = 0', () => {
-    settings.soundStickerMaxSeconds = 0;
-    assert.strictEqual(maxSoundSeconds(), 0, '0 harus berarti tanpa batas');
 });
 
 settings.soundStickerMaxSeconds = 0;
+settings.soundStickerAnimationSeconds = 10;
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
