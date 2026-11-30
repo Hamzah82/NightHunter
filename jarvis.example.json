@@ -1,0 +1,7 @@
+{
+  "api_key": "your_api_key_here",
+  "api_url": "https://openrouter.ai/api/v1/chat/completions",
+  "model": "gpt-4o-mini",
+  "max_tokens": 2048,
+  "temperature": 0.7
+}

@@ -23,6 +23,9 @@ baileys_store.json
 # Environment variables
 .env
 
+# Kredensial AI (berisi API key) — gunakan jarvis.example.json sebagai template
+jarvis.json
+
 # Log files
 *.log
 npm-debug.log*

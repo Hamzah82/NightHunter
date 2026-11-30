@@ -1,43 +1,50 @@
-# 🤖 CS AI Auto-Reply — Fitur Baru
+# 🤖 CS AI Auto-Reply
 
 ## Deskripsi
 
-Fitur **CS AI** (Customer Service AI) adalah auto-reply berbasis AI untuk setiap pesan masuk di chat pribadi (private chat). Setiap user yang mengirim pesan non-command ke bot akan otomatis dijawab oleh AI menggunakan kredensial dari `jarvis.json`.
+**CS AI** adalah auto-reply berbasis AI untuk pesan masuk di **chat pribadi**. Setiap pesan non-command dari user akan dijawab otomatis oleh AI menggunakan kredensial `jarvis.json`, dengan konteks percakapan per user.
+
+Fitur ini juga merekam pesan owner (`fromMe`) di chat yang sama agar AI dapat meniru gaya bicara owner terhadap lawan bicara tersebut.
 
 ---
 
 ## Cara Kerja
 
-1. User mengirim pesan private (non-command, tidak diawali `.`)
-2. Bot cek apakah nomor user ada di daftar nonaktif (`data/aiDisabled.json`)
-3. Jika TIDAK dinonaktifkan → baca konfigurasi Jarvis dari `jarvis.json`
-4. Panggil API AI dengan konteks session per-user
-5. Balas pesan user secara otomatis
-6. Session disimpan terpisah per user agar context window tidak tercampur
+1. User mengirim pesan pribadi yang **tidak** diawali `.`.
+2. Bot melewati pesan dari `fromMe`, newsletter, broadcast, dan status.
+3. Bot mengecek `data/aiDisabled.json`:
+   - `globalEnabled` harus `true`;
+   - nomor pengirim tidak boleh ada di `disabledList`.
+4. Bot membaca `jarvis.json`. Jika `api_key`/`api_url` kosong atau masih placeholder, auto-reply **dilewati tanpa error**.
+5. Pesan user disimpan ke session, lalu bot menunggu **60 detik** sejak pesan terakhir (debounce) sebelum memanggil API.
+6. Balasan AI dikirim ke chat, dan disimpan ke session sebagai role `bot`.
+7. History per user dibatasi **100 pesan terakhir**.
+
+> Debounce 60 detik berarti beberapa pesan beruntun dari user yang sama akan dijawab sekali setelah user berhenti mengetik.
 
 ---
 
-## Perintah
+## Perintah `.ai`
 
-### `.ai` (Owner Only)
+Hanya **owner/sudo**. Jika dijalankan tanpa argumen, bot menampilkan bantuan.
 
-Perintah untuk mengelola CS AI. Hanya owner/sudo yang bisa mengakses.
+| Perintah | Fungsi |
+|---|---|
+| `.ai status` | Status global + daftar nomor nonaktif (📝 = punya session) |
+| `.ai stats` | Statistik session, jumlah pesan, session terbesar, terakhir aktif |
+| `.ai on global` | Aktifkan CS AI untuk semua nomor |
+| `.ai off global` | Nonaktifkan CS AI untuk semua nomor |
+| `.ai off <nomor>` | Nonaktifkan nomor tertentu |
+| `.ai on <nomor>` | Aktifkan kembali nomor tertentu |
+| `.ai clear <nomor>` | Hapus session user tertentu |
+| `.ai clearchat` | Hapus semua session |
+| `.ai update` | Jalankan `.update` |
 
-```
-.ai                    → Lihat bantuan lengkap
-.ai status             → Daftar nomor yang dinonaktifkan
-.ai off <nomor>        → Nonaktifkan CS AI untuk nomor tertentu
-.ai on <nomor>         → Aktifkan kembali CS AI untuk nomor tertentu
-.ai clear <nomor>      → Hapus session chat user tertentu
-.ai clearchat          → Hapus semua session chat
-```
+Catatan:
 
-Contoh:
-```
-.ai off 6281234567890   → Nomor ini tidak akan dijawab AI lagi
-.ai on 6281234567890    → Aktifkan kembali
-.ai status              → Cek daftar nomor yang dinonaktifkan
-```
+- `.ai off` tanpa nomor di chat pribadi memakai nomor lawan bicara.
+- Nomor dinormalisasi: `0813...`, `813...`, dan `62813...` dianggap sama.
+- `.ai` ada di `ownerCommands`, jadi gating owner/sudo dilakukan di `main.js` dan dicek ulang di `csbotCommand`.
 
 ---
 
@@ -45,43 +52,70 @@ Contoh:
 
 ### `data/aiDisabled.json`
 
-Menyimpan daftar JID/nomor yang menonaktifkan CS AI:
-
-```json
-[
-  "6281234567890@s.whatsapp.net",
-  "6289876543210@s.whatsapp.net"
-]
-```
-
-### `data/aiSessions.json`
-
-Menyimpan session/context per user agar tidak tercampur:
-
 ```json
 {
-  "6281234567890": {
-    "history": [
-      { "role": "user", "content": "Halo, apa fitur bot ini?", "timestamp": "..." },
-      { "role": "assistant", "content": "Halo! 👋 Night Hunter MD punya banyak fitur...", "timestamp": "..." }
-    ],
-    "createdAt": "...",
-    "updatedAt": "..."
-  }
+  "globalEnabled": true,
+  "disabledList": [
+    "6281234567890@s.whatsapp.net",
+    "6289876543210@s.whatsapp.net"
+  ]
 }
 ```
 
-Setiap user menyimpan maksimal 20 pesan terakhir (10 turn) dalam session mereka.
+Format lama (array polos) tetap dibaca dan dianggap `globalEnabled: true` dengan isi array sebagai `disabledList`.
+
+### `data/sesiAI/<nomor>.json`
+
+Satu file per nomor, berisi:
+
+```json
+{
+  "history": [
+    {
+      "role": "user",
+      "content": "Halo, apa fitur bot ini?",
+      "sender": "Budi",
+      "timestamp": "2026-01-01T10:00:00.000Z"
+    },
+    {
+      "role": "owner",
+      "content": "cek .menu ya",
+      "sender": null,
+      "timestamp": "2026-01-01T10:01:00.000Z"
+    },
+    {
+      "role": "bot",
+      "content": "Siap, nanti aku jelasin",
+      "sender": null,
+      "timestamp": "2026-01-01T10:02:00.000Z"
+    }
+  ],
+  "createdAt": "2026-01-01T10:00:00.000Z",
+  "updatedAt": "2026-01-01T10:02:00.000Z"
+}
+```
+
+Role yang didukung:
+
+- `user` — pesan dari lawan bicara (dikirim ke API sebagai `user`).
+- `owner` — pesan asli owner (dikirim sebagai `assistant`).
+- `bot` — balasan AI sebelumnya (dikirim sebagai `assistant`).
+
+Maksimal 100 pesan per session; pesan terlama dibuang.
 
 ---
 
 ## Konfigurasi
 
-Fitur ini menggunakan kredensial dari **`jarvis.json`** yang sama dengan perintah `.jarvis`:
+Menggunakan kredensial yang sama dengan `.jarvis`:
+
+```bash
+cp jarvis.example.json jarvis.json
+```
 
 ```json
 {
-  "api_key": "sk-or-v1-xxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "api_key": "sk-or-v1-xxxxxxxx",
   "api_url": "https://openrouter.ai/api/v1/chat/completions",
   "model": "gpt-4o-mini",
   "max_tokens": 2048,
@@ -89,37 +123,43 @@ Fitur ini menggunakan kredensial dari **`jarvis.json`** yang sama dengan perinta
 }
 ```
 
-Jika `api_key` atau `api_url` belum dikonfigurasi (kosong/placeholder), maka auto-reply **tidak aktif** dan pesan user akan diabaikan tanpa error.
+`jarvis.json` di-gitignore. Jangan commit API key.
+
+Provider apa pun yang kompatibel dengan OpenAI Chat Completions bisa dipakai. Lihat [`JARVIS_SETUP_GUIDE.md`](JARVIS_SETUP_GUIDE.md).
 
 ---
 
-## System Prompt AI
+## System Prompt
 
-AI berperan sebagai CS bot Night Hunter MD dengan panduan:
+Persona dibaca dari [`SYSPROMPT.md`](SYSPROMPT.md), di antara tag:
 
-- Ramah, sopan, dan membantu
-- Bahasa Indonesia santai tapi baik
-- Tidak mengaku manusia (jelas AI CS bot)
-- Arahkan ke owner jika diminta
-- Jawaban singkat, padat, jelas (maks 3-4 paragraf)
-- Emoji secukupnya
+```
+{{{SYSPROMPT_CONTENT}}}
+... instruksi ...
+{{{SYSPROMPT_END}}}
+```
+
+Jika file tidak ada atau tag tidak ditemukan, `commands/csbot.js` memakai prompt fallback bawaan (CS bot yang ramah dan tidak mengaku manusia). File `SYSPROMPT.md` saat ini dikonfigurasi agar AI berperan sebagai owner yang sedang offline.
 
 ---
 
 ## File Terkait
 
-- `commands/csbot.js` — Logika utama CS AI (command handler + auto-reply)
-- `data/aiDisabled.json` — Daftar nomor nonaktif
-- `data/aiSessions.json` — Session per user
-- `main.js` — Integrasi handler (baris ~99, ~340-360, ~1036-1042)
-- `jarvis.json` — Kredensial API (sudah ada sebelumnya)
+- `commands/csbot.js` — command `.ai`, auto-reply, session, statistik.
+- `main.js` — pemanggilan `handleCsAutoReply` dan `recordOwnerMessage`.
+- `data/aiDisabled.json` — flag global + daftar nomor nonaktif.
+- `data/sesiAI/` — session per nomor.
+- `jarvis.json` — kredensial API.
+- `SYSPROMPT.md` — persona.
 
 ---
 
 ## Catatan Penting
 
-- Fitur hanya aktif di **private chat** (bukan grup)
-- Pesan command (diawali `.`) tetap diproses normal
-- Owner/sudo tidak di-auto-reply (untuk menghindari loop)
-- Pesan dari diri sendiri (`fromMe`) diabaikan
-- PM Blocker tetap berjalan sebelum CS AI — jika DM diblokir, CS AI tidak aktif
+- Hanya aktif di **chat pribadi**, bukan grup.
+- Pesan command (diawali `.`) tetap diproses normal.
+- Owner/sudo tidak di-auto-reply.
+- Pesan dari diri sendiri (`fromMe`) direkam sebagai `owner`, tidak memicu balasan.
+- PM Blocker berjalan sebelum CS AI; jika DM diblokir, CS AI tidak aktif.
+- `.ai clearchat` menghapus permanen semua session.
+- Bot selalu mengunduh view-once yang lewat (fitur `.take`), terlepas dari CS AI.

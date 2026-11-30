@@ -1,80 +1,59 @@
-# 🔧 How to Configure .jarvis Command
+# 🔧 Setup Provider AI untuk `.jarvis` dan CS AI
 
-## ⚠️ IMPORTANT: You Need Valid API Credentials!
+Panduan ini menjelaskan cara mendapatkan kredensial API yang kompatibel dengan OpenAI untuk `jarvis.json`.
 
-The error you're seeing means you're using placeholder values. You must configure real API credentials in `jarvis.json`.
+> Untuk cara pakai command, lihat [`JARVIS_COMMAND.md`](JARVIS_COMMAND.md).
 
----
+## 1. Pilih Provider
 
-## Step 1: Get an API Key and URL
+| Provider | Endpoint | Catatan |
+|---|---|---|
+| OpenRouter | `https://openrouter.ai/api/v1/chat/completions` | Banyak model, ada tier gratis; model gratis bisa rate-limit. |
+| Groq | `https://api.groq.com/openai/v1/chat/completions` | Inference cepat; nama model berubah-ubah, cek dashboard. |
+| Together AI | `https://api.together.xyz/v1/chat/completions` | Ada tier gratis terbatas. |
+| DeepSeek | `https://api.deepseek.com/v1/chat/completions` | Model `deepseek-chat`. |
+| HuggingFace | `https://api-inference.huggingface.co/models/<model>/v1/chat/completions` | Endpoint berbeda per model. |
+| Azure OpenAI | `https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=...` | Butuh header/format khusus; jika tidak cocok, gunakan provider lain. |
+| Lokal (Ollama/LM Studio) | `http://localhost:11434/v1/chat/completions` | Tidak perlu internet; pastikan server lokal berjalan. |
 
-### Option A: OpenRouter (Recommended - Free tier available)
-1. Go to https://openrouter.ai
-2. Sign up for free account
-3. Create API key
-4. Use settings:
-   ```json
-   {
-     "api_key": "your_openrouter_api_key_here",
-     "api_url": "https://openrouter.ai/api/v1/chat/completions",
-     "model": "gpt-4o-mini",
-     "max_tokens": 2048,
-     "temperature": 0.7
-   }
-   ```
+## 2. Dapatkan API Key
 
-### Option B: Groq (Free - Fast inference)
-1. Go to https://groq.com
-2. Sign up for free API key
-3. Use settings:
-   ```json
-   {
-     "api_key": "your_groq_api_key_here",
-     "api_url": "https://api.groq.com/openai/v1/chat/completions",
-     "model": "llama3-70b-8192",
-     "max_tokens": 2048,
-     "temperature": 0.7
-   }
-   ```
+### OpenRouter
 
-### Option C: Together AI (Free tier)
-1. Go to https://together.ai
-2. Sign up for API key
-3. Use settings:
-   ```json
-   {
-     "api_key": "your_together_api_key_here",
-     "api_url": "https://api.together.xyz/v1/chat/completions",
-     "model": "meta-llama/Llama-3-8b-chat-hf",
-     "max_tokens": 2048,
-     "temperature": 0.7
-   }
-   ```
+1. Buka https://openrouter.ai dan daftar/login.
+2. Buka **Keys** → **Create Key**.
+3. Salin key (`sk-or-v1-...`).
+4. Pilih model dari halaman model, misalnya `gpt-4o-mini` atau model gratis yang tersedia.
 
-### Option D: HuggingFace Inference API
-1. Go to https://huggingface.co/settings/tokens
-2. Create API token
-3. Use settings:
-   ```json
-   {
-     "api_key": "hf_your_huggingface_token_here",
-     "api_url": "https://api-inference.huggingface.co/models/meta-llama/Meta-Llama-3-8B-Instruct/v1/chat/completions",
-     "model": "meta-llama/Meta-Llama-3-8B-Instruct",
-     "max_tokens": 2048,
-     "temperature": 0.7
-   }
-   ```
+### Groq
 
----
+1. Buka https://console.groq.com dan daftar/login.
+2. Buat API key di menu **API Keys**.
+3. Salin key dan pilih model yang tersedia di dashboard.
 
-## Step 2: Edit jarvis.json
+### Together AI
 
-1. Open `jarvis.json` file
-2. Replace the empty strings with your actual credentials:
+1. Buka https://api.together.xyz dan daftar/login.
+2. Buat API key.
+3. Pilih model, misalnya `meta-llama/Llama-3-8b-chat-hf` (cek ketersediaan).
+
+### DeepSeek
+
+1. Buka https://platform.deepseek.com.
+2. Buat API key.
+3. Gunakan `api_url` `https://api.deepseek.com/v1/chat/completions` dan model `deepseek-chat`.
+
+## 3. Isi `jarvis.json`
+
+```bash
+cp jarvis.example.json jarvis.json
+```
+
+Contoh OpenRouter:
 
 ```json
 {
-  "api_key": "sk-or-v1-xxxxxxxxxxxxxxxxxxxxxxxxxxxxx",  // Your API key here
+  "api_key": "sk-or-v1-xxxxxxxx",
   "api_url": "https://openrouter.ai/api/v1/chat/completions",
   "model": "gpt-4o-mini",
   "max_tokens": 2048,
@@ -82,73 +61,72 @@ The error you're seeing means you're using placeholder values. You must configur
 }
 ```
 
-**⚠️ NEVER commit your real API key to GitHub!** Add it to `.gitignore`:
-```bash
-echo "jarvis.json" >> .gitignore
+Contoh Groq:
+
+```json
+{
+  "api_key": "gsk_xxxxxxxx",
+  "api_url": "https://api.groq.com/openai/v1/chat/completions",
+  "model": "llama-3.1-8b-instant",
+  "max_tokens": 2048,
+  "temperature": 0.7
+}
 ```
 
-Then re-add jarvis.json without the sensitive data:
-```bash
-git rm --cached jarvis.json
-echo "See JARVIS_CONFIG.md for setup instructions" > jarvis.json.example
+Contoh lokal (Ollama):
+
+```json
+{
+  "api_key": "ollama",
+  "api_url": "http://localhost:11434/v1/chat/completions",
+  "model": "llama3.1",
+  "max_tokens": 2048,
+  "temperature": 0.7
+}
 ```
 
----
+## 4. Amankan Key
 
-## Step 3: Restart the Bot
+`jarvis.json` sudah masuk `.gitignore`. Jangan menghapus entri tersebut.
 
-After updating `jarvis.json`, restart your bot:
+Jika key pernah ter-commit atau bocor:
 
-```bash
-npm start
-```
+1. Revoke/regenerate key di dashboard provider.
+2. Hapus key dari riwayat git bila perlu (`git filter-repo` atau BFG).
+3. Ganti isi `jarvis.json` dengan key baru.
 
----
+Jangan pernah menaruh key di `README.md`, screenshot, log, atau issue publik.
 
-## Testing
-
-Once configured, test with:
+## 5. Uji
 
 ```bash
-.jarvis Hello, who are you?
+# validasi JSON
+node -e "console.log(JSON.parse(require('fs').readFileSync('jarvis.json')))"
+
+# uji endpoint langsung (ganti key & url)
+curl -s https://openrouter.ai/api/v1/chat/completions \
+  -H "Authorization: Bearer $JARVIS_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"ping"}]}'
 ```
 
-You should get a response from the AI! ✅
+Lalu dari WhatsApp:
 
----
+```
+.jarvis Halo, siapa kamu?
+```
 
-## Troubleshooting
+Untuk CS AI, kirim DM biasa (tanpa `.`) ke bot, lalu tunggu ±60 detik setelah pesan terakhir.
 
-### Error 500 / "invalid character"
-- ❌ Still using placeholder values
-- ✅ Solution: Replace with real API credentials (see above)
+## 6. Troubleshooting
 
-### Error 401 / Authentication Failed
-- ❌ Invalid or expired API key
-- ✅ Solution: Regenerate API key from provider
-
-### Error 429 / Rate Limited
-- ❌ Too many requests
-- ✅ Solution: Wait or upgrade plan
-
-### No Response / Connection Timeout
-- ❌ Wrong API URL or offline service
-- ✅ Solution: Verify API URL is correct for your provider
-
----
-
-## Supported AI Providers
-
-Any OpenAI-compatible API should work! Popular options:
-- ✅ OpenRouter (multi-model, free tier)
-- ✅ Groq (fast, free)
-- ✅ Together AI (free tier)
-- ✅ HuggingFace
-- ✅ Azure OpenAI
-- ✅ DeepSeek
-- ✅ Anyscale
-- ✅ And many more...
-
-Just ensure they support:
-- Standard OpenAI chat completion format
-- `/v1/chat/completions` endpoint (or adjust api_url accordingly)
+| Gejala | Solusi |
+|---|---|
+| `Configuration Required` | `api_key`/`api_url` kosong atau masih placeholder (`your_...`). |
+| 401/403 | Key salah, kedaluwarsa, atau tidak punya akses ke model. |
+| 404 | `api_url` atau nama model salah. |
+| 429 | Rate limit/kuota habis; tunggu atau ganti model/provider. |
+| 500 + HTML | URL bukan endpoint OpenAI-compatible. |
+| Timeout | Server lambat/down; coba provider lain atau naikkan timeout di kode. |
+| CS AI diam | Cek `.ai status`, `globalEnabled`, `disabledList`, dan debounce 60 detik. |
+| Model tidak ada | Nama model berubah; cek dashboard provider. |

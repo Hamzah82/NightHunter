@@ -1,72 +1,127 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Panduan ini untuk AI coding agent yang bekerja di repo ini. Untuk detail lengkap, baca [`engineering.md`](engineering.md); untuk panduan pengguna, baca [`README.md`](README.md).
 
-## Project Overview
+## Ringkasan Proyek
 
-Night Hunter is a WhatsApp bot built on `@whiskeysockets/baileys` (a multi-device WhatsApp Web API library). It's a single-process, plain CommonJS Node.js application — no build step, no bundler, no TypeScript. There is no database; all state is persisted to flat JSON files under `data/`.
+Night Hunter adalah bot WhatsApp berbasis `@whiskeysockets/baileys` (Multi-Device). Aplikasi **CommonJS Node.js satu proses**, tanpa build step, tanpa bundler, tanpa TypeScript, dan tanpa database. Semua state disimpan sebagai file JSON di `data/`.
 
-## Commands
+- Entry point: `index.js` (457 baris) — koneksi Baileys, auth, reconnect, watchdog, update checker.
+- Logic utama: `main.js` (1437 baris) — dispatch command dan seluruh alur pesan.
+- Command: `commands/*.js`, helper: `lib/*.js`.
+- Repo: `https://github.com/Hamzah82/NightHunter`.
+
+## Perintah
 
 ```bash
-npm install                       # standard install
-npm install --legacy-peer-deps    # `install:panel` — use on hosting panels that choke on peer deps
-npm start                         # node index.js — first run prints a QR code / pairing-code prompt
-npm run start:optimized           # start with --max-old-space-size=512 and manual GC flags (low-RAM hosts)
+npm install                       # instalasi normal
+npm install --legacy-peer-deps    # npm run install:panel (hosting panel)
+npm start                         # node index.js
+npm run start:optimized           # hemat RAM (--max-old-space-size=512 + GC flags)
+
+npm test                          # cek sintaks semua .js (scripts/syntax-check.js)
+npm run test:update               # test update checker (mock git/HTTP)
+npm run test:anticall             # test state & pesan anticall
+npm run test:soundsticker         # test konfigurasi sound sticker
+
+npm run cleanup                   # hapus temp/tmp > 24 jam
+npm run reset-session             # hapus folder session
+npm run start:clean               # cleanup + start optimized
+npm run start:fresh               # reset session + start
 ```
 
-- `npm test` is an unimplemented stub (`exit 1`) — there is no test suite.
-- No ESLint/Prettier config exists in the repo.
-- `npm run cleanup`, `npm run reset-session`, `start:clean`, and `start:fresh` invoke `cleanup.js` / `reset-session.js` at the repo root — **these files do not currently exist** in the tree, so those scripts will fail until they're (re)added.
-- `npm run docker:build` is malformed as written (it concatenates a `docker build` and `docker run` invocation into one command) — don't assume it works.
-- First run requires WhatsApp auth: scan the terminal QR code, or set a phone number for pairing-code login (see `phoneNumber`/`--pairing-code` in `index.js`). Credentials land in `./session/` (gitignored) via Baileys' `useMultiFileAuthState`; deleting that directory forces re-auth.
-- Sticker/video commands shell out to a system `ffmpeg` binary via `fluent-ffmpeg` (no `ffmpeg-static`/`setFfmpegPath` call — `ffmpeg` must already be on `PATH`).
+Catatan:
 
-## Architecture
+- `ffmpeg` sistem harus ada di `PATH` untuk stiker video/GIF animasi, `.attp`, `.crop`, dan fitur multimedia lama.
+- Autentikasi memakai **pairing code**. Di terminal interaktif nomor diminta; di non-interaktif dipakai `OWNER_NUMBER`/`settings.ownerNumber`. Jalur QR tidak aktif karena `phoneNumber` di `index.js` selalu non-kosong.
+- Kredensial WhatsApp ada di `session/` (gitignored). Hapus folder untuk memaksa re-auth.
+- `data/*.json` tidak di-track git (kecuali seed `data/owner.json`) dan dibuat otomatis oleh `lib/runtimeData.js`.
 
-### Startup and message flow
+## Arsitektur
 
-`index.js` is the sole entry point: it opens the Baileys socket (`makeWASocket`), handles QR/pairing-code auth, auto-reconnect, and a memory watchdog (force-restarts the process past 400MB RSS, relying on a host panel/process manager to relaunch it). It then forwards every inbound event to handlers exported by **`main.js`**, which contains essentially all bot logic:
+### Alur startup (`index.js`)
 
-- `handleMessages(sock, messageUpdate)` — regular chat messages
-- `handleGroupParticipantUpdate(sock, update)` — join/leave/promote/demote
-- `handleStatus(sock, status)` — status/story updates
+1. `require('./settings')`, lalu `ensureRuntimeData()` dari `lib/runtimeData.js`.
+2. Load `lib/lightweight_store.js` sebagai pengganti `makeInMemoryStore`, tulis ke `baileys_store.json` tiap `settings.storeWriteInterval`.
+3. Memory watchdog tiap 60 detik: panggil `global.gc()` bila tersedia; jika `MEMORY_LIMIT_MB > 0` dan RSS melewati batas → `store.writeToFile()` lalu `process.exit(1)`. Tidak ada restart internal; andalkan PM2/panel/systemd.
+4. `makeWASocket` dengan `useMultiFileAuthState('./session')`, `printQRInTerminal: !pairingCode`.
+5. Event yang didaftarkan:
+   - `creds.update` → `saveCreds`
+   - `messages.update` → log pesan keluar yang ditolak server (status `0`, mis. 463 reachout timelock)
+   - `connection.update` → log QR/connecting/open/close, ghost presence `unavailable`, banner, `startAutoUpdateChecker(sock)` saat open; reconnect 5 detik; hapus `session/` saat `loggedOut`/401
+   - `call` → logic anticall inline (reject, kirim alasan, blokir setelah `MAX_CALLS`)
+   - `messages.upsert` → routing status, mode privat untuk DM, panggil `handleMessages`
+   - `group-participants.update` → `handleGroupParticipantUpdate`
+   - `status.update`, `messages.reaction` → `handleStatus`
+6. `SIGTERM`/`SIGINT` → simpan store lalu exit.
 
-### Command dispatch (`main.js`)
+### Dispatch (`main.js`)
 
-There is no command registry or plugin loader. `main.js` `require`s every `commands/*.js` module up front and dispatches with one large `switch (true) { case userMessage.startsWith('.xxx'): ... }` inside `handleMessages` (100+ cases). The command prefix (`.`) is hardcoded, not settings-driven.
+Tidak ada command registry. Semua modul `commands/*.js` di-`require` di atas file, lalu didispatch lewat satu `switch (true)` besar di `handleMessages`.
 
-Things that aren't obvious from any single file:
+Urutan penting di `handleMessages`:
 
-- **Adding a command touches three places**: the new `commands/<name>.js` module, a `case` in `main.js`'s switch, and a hand-written line in `commands/help.js`'s menu text (the `.help`/`.menu` output is a static template string, not generated from the command list — it will drift from reality if only the switch is updated).
-- Admin-only and owner-only commands are gated up front by string-prefix arrays (`adminCommands`, `ownerCommands`) checked *before* the switch, not inside each command's own module — permission logic for a given command may live in `main.js` rather than in `commands/<name>.js`.
-- Non-command group messages (no `.` prefix) still trigger moderation/engagement side effects unconditionally: `handleBadwordDetection`, `Antilink`, `handleTagDetection`, `handleMentionDetection`, `handleChatbotResponse`, autotyping/autoread. These are invoked both near the top of `handleMessages` and again in the switch's `default:` case — check both spots when changing group-message behavior.
-- Some command modules contain dead exports left over from refactors — e.g. `commands/antilink.js` exports `handleLinkDetection`, which `main.js` imports but never calls; the actual link-filtering path is `lib/antilink.js`'s `Antilink()`. When tracing what really happens for a given feature, follow the `switch` in `main.js` and the event listeners in `index.js` rather than assuming every exported function in a `commands/` file is reachable.
+1. Guard `type !== 'notify'` / pesan kosong.
+2. Autoread, antidelete (`storeMessage`), capture view-once pasif (`captureViewOnce`).
+3. Normalisasi teks: `userMessage` (lowercase, untuk matching) dan `rawText` (casing asli).
+4. Rekam pesan owner (`fromMe`) ke session CS AI via `recordOwnerMessage`.
+5. Cek banned (kecuali `.unban`).
+6. Cek pending selection `.take` (balasan angka).
+7. Mode chat dari `lib/chatMode.js` (`getChatMode`) — override lokal menang atas global.
+8. Game tic-tac-toe, increment message count, moderasi grup (badword, `lib/antilink.js`), pmblocker.
+9. Pesan non-command:
+   - grup: autotyping, antitag, mention detection, chatbot (jika public/owner)
+   - privat: CS AI auto-reply bila `jarvis.json` valid
+10. Mode privat memblokir command dari non-owner/sudo.
+11. Gate `adminCommands` dan `ownerCommands` (cek `main.js` untuk daftar terbaru).
+12. `switch (true)` — 100+ case. Beberapa command punya cek permission tambahan di dalam case.
+13. Setelah switch: typing indicator dan auto-reaction.
 
-### Shared helpers (`lib/`)
+### Menambah command
 
-- `lib/isAdmin.js`, `lib/isOwner.js` (`isOwnerOrSudo`), `lib/isBanned.js`, `lib/index.js` (`isSudo` plus most JSON-backed getters/setters) implement permission checks. Expect verbose, defensive JID normalization in each (stripping `:device` suffixes and `@s.whatsapp.net`/`@lid`/`@g.us` domains): WhatsApp identifies the same person by a phone-number JID in some contexts and by an opaque `@lid` "linked ID" in others, so equality checks try several representations before giving up.
-- `lib/lightweight_store.js` is a hand-rolled stand-in for Baileys' removed `makeInMemoryStore`. It persists contacts/chats/recent messages to `baileys_store.json` on an interval (`settings.storeWriteInterval`) and caps messages per chat (`settings.maxStoreMessages`) to bound memory/disk growth.
-- `lib/myfunc.js` — `smsg()` decorates a raw Baileys message with convenience fields/methods (`.reply()`, `.download()`, `.quoted`, `.sender`, etc.); the rest of the module is generic formatting/HTTP helpers.
-- `lib/exif.js`, `lib/sticker.js`, `lib/converter.js` — the ffmpeg + `node-webpmux` image/video → WebP sticker pipeline shared by `.sticker`, `.take`, `.attp`, `.simage`, etc.
+Selalu sentuh tiga tempat:
 
-### Persistence (`data/*.json`)
+1. `commands/<nama>.js` — handler.
+2. `main.js` — `require`, `case` di switch, dan tambahkan ke `adminCommands`/`ownerCommands` bila perlu.
+3. `commands/help.js` — teks menu statis (tidak di-generate).
 
-No database — plain unsynchronized `fs.readFileSync`/`writeFileSync` on JSON files (no locking). Two patterns coexist:
+Prefix `.` hardcoded.
 
-- **Dedicated file per feature**: `banned.json`, `owner.json`, `premium.json`, `autoStatus.json`, `autoread.json`, `autotyping.json`, `messageCount.json` (also stores the global public/private mode flag as `isPublic`), and `warnings.json` (used only by the manual `.warn`/`.warnings` commands).
-- **Namespaced inside `data/userGroupData.json`**: antilink, antibadword, antitag, welcome, goodbye, chatbot config, the sudo-user list, and a *second*, separate warning counter, all accessed through getters/setters in `lib/index.js`. Because of this split, a link posted in a group with antilink's `warn` action and a manual `.warn` from an admin increment two independent counters for the same user rather than sharing state.
+## Persistensi
 
-### Configuration surfaces
+- `data/messageCount.json` — `isPublic` (mode global) + counter `.topmembers`.
+- `data/chatMode.json` — override mode per chat.
+- `data/userGroupData.json` — store namespaced (antilink, antibadword, antitag, welcome, goodbye, chatbot, sudo, autoReaction, warnings).
+- `data/aiDisabled.json` — `{ globalEnabled, disabledList }`.
+- `data/sesiAI/` — session CS AI per nomor.
+- `data/updateState.json` — state notifikasi update.
+- `data/warnings.json` — counter `.warn` manual, **terpisah** dari `userGroupData.json.warnings` yang dipakai moderasi otomatis.
+- `data/premium.json` — dead file, tidak ada fitur premium.
+- `data/owner.json` — seed dari `settings.ownerNumber`, hanya untuk log kosmetik.
 
-Three top-level files are easy to confuse:
+File baru harus ditambahkan ke `DEFAULTS` di `lib/runtimeData.js` agar dibuat saat boot.
 
-- `settings.js` — bot identity/behavior (owner number, bot name, default command mode, version, store tuning knobs).
-- `config.js` — third-party API base URLs/keys (`global.APIs` / `global.APIKeys`), loads `dotenv`.
-- `commands/settings.js` — **not configuration**; it's the handler for the `.settings` chat command, which reports current on/off feature states by reading the `data/*.json` files above.
+## Konfigurasi
 
-### Other runtime directories
+- `settings.js` — identitas/perilaku bot. `commandMode` tidak dipakai.
+- `config.js` — `global.APIs` dan `global.APIKeys` dari env; export `WARN_COUNT` (dipakai `lib/antilink.js`).
+- `commands/settings.js` — handler command `.settings`, **bukan** file konfigurasi.
+- `jarvis.json` — kredensial AI (gitignored). Template: `jarvis.example.json`.
+- `SYSPROMPT.md` — persona CS AI; tag `{{{SYSPROMPT_CONTENT}}}`/`{{{SYSPROMPT_END}}}` wajib ada.
 
-- `session/` — Baileys multi-file auth credentials; deleted and recreated automatically on logout/401.
-- `tmp/` / `temp/` — scratch files for media processing; auto-purged on a timer started from `index.js`/`main.js`.
-- `assets/` — static images bundled with the bot (README badges, sticker intro images).
+## Gotcha
+
+- `captureViewOnce` berjalan untuk **semua** pesan, terlepas dari toggle `.antidelete` — bot selalu mengunduh view-once yang lewat.
+- CS AI auto-reply memakai debounce **60 detik** setelah pesan terakhir; history per user dibatasi 100 pesan.
+- Dua counter warning terpisah tidak saling akumulasi.
+- `lib/antilink.js` adalah jalur anti-link yang benar-benar dipakai; `commands/antilink.js` hanya handler command.
+- `lib/antilinkHelper.js` dan `data/premium.json` adalah dead code. `lib/welcome.js` **dipakai** oleh `commands/welcome.js`/`commands/goodbye.js` untuk toggle.
+- `.update` menjalankan `git reset --hard` + `git clean -fd` (mengecualikan `data` dan `assets/mention_custom.*`), mem-backup `data/`, lalu `npm install`.
+- `main.js` punya salinan `channelInfo` sendiri; `lib/messageConfig.js` tidak dipakai di sana.
+- Banyak case tidak men-set `commandExecuted = true`; efeknya hanya pada indikator typing, bukan fungsionalitas.
+
+## Verifikasi
+
+- `npm test` untuk cek sintaks seluruh file.
+- `node -e "require('./main.js')"` untuk memastikan modul ter-load.
+- Untuk perubahan alur pesan/permission/`contextInfo`, jalankan bot dan uji dari WhatsApp asli. Jika tidak bisa, katakan secara eksplisit bahwa perubahan belum diverifikasi end-to-end.

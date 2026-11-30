@@ -1,73 +1,102 @@
-# Jarvis Command - AI Assistant Integration
+# `.jarvis` — AI Assistant
 
-## Overview
-The .jarvis command integrates an OpenAI-compatible API with your WhatsApp bot, allowing you to ask questions and get intelligent responses powered by AI.
+`.jarvis` menghubungkan bot dengan API yang kompatibel dengan **OpenAI Chat Completions**. Command ini bisa menerima pertanyaan langsung atau membaca pesan yang di-reply.
 
-## Configuration
+## Konfigurasi
 
-### Step 1: Edit jarvis.json
-Open the jarvis.json file and configure your API credentials:
+### 1. Buat `jarvis.json`
 
+```bash
+cp jarvis.example.json jarvis.json
+```
+
+Isi dengan kredensial asli:
+
+```json
 {
-  "api_key": "your_actual_api_key_here",
-  "api_url": "https://your-api-url.com/v1/chat/completions",
+  "api_key": "sk-or-v1-xxxxxxxx",
+  "api_url": "https://openrouter.ai/api/v1/chat/completions",
   "model": "gpt-4o-mini",
   "max_tokens": 2048,
   "temperature": 0.7
 }
+```
 
-**Configuration Options:**
-- api_key: Your API authentication key (required)
-- api_url: The endpoint URL for the compatible API
-- model: The AI model to use (e.g., gpt-4o-mini, claude-3, etc.)
-- max_tokens: Maximum response length in tokens
-- temperature: Response creativity (0.0 to 1.0, higher = more creative)
+| Field | Wajib | Keterangan |
+|---|---|---|
+| `api_key` | Ya | API key provider. Placeholder yang mengandung `your_` dianggap belum dikonfigurasi. |
+| `api_url` | Ya | Endpoint chat completions, biasanya berakhiran `/v1/chat/completions`. |
+| `model` | Tidak | Default `gpt-4o-mini`. |
+| `max_tokens` | Tidak | Default `2048`. |
+| `temperature` | Tidak | Default `0.7` (0.0–1.0). |
 
-### Step 2: Restart the Bot
-After updating the configuration, restart your bot to load the new settings.
+`jarvis.json` **di-gitignore** karena berisi rahasia. Jangan commit file ini.
 
-## Usage
+### 2. Restart bot
 
-### Basic Usage
-.jarvis What is the capital of France?
+```bash
+npm start
+```
 
-### Reply to Messages
-You can also reply to any message or photo with .jarvis:
+Konfigurasi dibaca setiap kali command dipanggil, jadi restart sebenarnya tidak wajib — tetapi restart memastikan tidak ada state lama.
 
-1. Send a message or photo
-2. Reply to it with .jarvis followed by your question
-3. The AI will respond to your query about that content
+## Penggunaan
 
-### Examples
+### Pertanyaan langsung
 
-**Simple Questions:**
-.jarvis Who invented the telephone?
-.jarvis What's the weather like today in Jakarta?
-.jarvis Explain quantum physics in simple terms
+```
+.jarvis Ibu kota Indonesia apa?
+.jarvis Jelaskan quantum computing secara sederhana
+.jarvis Buat puisi pendek tentang AI
+```
 
-**Complex Queries:**
-.jarvis Write a poem about artificial intelligence
-.jarvis Create a business plan for a coffee shop
-.jarvis Help me solve this math problem: 2x + 5 = 15
+### Reply ke pesan
 
-## Features
+1. Kirim pesan teks, foto, atau video.
+2. Reply pesan tersebut dengan `.jarvis` (boleh tanpa pertanyaan tambahan).
+3. AI akan memakai teks/caption pesan yang di-reply sebagai konteks.
 
-+ Intelligent Responses: Get accurate answers to your questions
-+ Flexible Input: Use text queries or reply to existing messages
-+ Customizable: Adjust API parameters in jarvis.json
-+ Error Handling: Graceful error messages if API fails
-+ Context Aware: Can reference previously sent content
+Jika pesan yang di-reply tidak punya teks/caption, bot meminta pertanyaan eksplisit.
+
+### Batasan
+
+- `.jarvis` **tidak** menyimpan riwayat percakapan. Setiap panggilan berdiri sendiri.
+- Untuk percakapan berkelanjutan dengan konteks per user, gunakan CS AI (`.ai`) di chat pribadi.
+- Model multimodal (gambar) tidak dikirim sebagai gambar; hanya caption/teks yang diteruskan.
+- Prefix command `.` hardcoded.
+
+## Perilaku
+
+- Menampilkan indikator `composing` sebelum memanggil API.
+- System prompt internal meminta model **tidak menampilkan proses berpikir**, hanya jawaban akhir.
+- Timeout request 60 detik.
+- Respons dikirim apa adanya (tanpa formatting tambahan).
 
 ## Troubleshooting
 
-### Error: "Configuration file not found"
-- Make sure jarvis.json exists in the root directory
-- Check that the JSON syntax is valid
+| Pesan | Penyebab | Solusi |
+|---|---|---|
+| `Configuration file (jarvis.json) not found or invalid` | File tidak ada atau JSON rusak | Salin `jarvis.example.json`, validasi dengan `node -e "JSON.parse(require('fs').readFileSync('jarvis.json'))"` |
+| `Configuration Required` | `api_key`/`api_url` kosong atau masih placeholder | Isi kredensial asli |
+| `Authentication Failed` (401/403) | Key salah/kedaluwarsa | Regenerate key di provider |
+| `Rate Limited` (429) | Kuota/limit terlampaui | Tunggu atau upgrade paket |
+| `Server Error` (500) + catatan HTML | URL bukan endpoint OpenAI-compatible | Periksa `api_url` |
+| `No Response` / timeout | Jaringan atau server mati | Cek koneksi, URL, status provider |
+| `Connection Refused` | Port/URL salah | Perbaiki `api_url` |
 
-### Error: "API key not configured"
-- Edit jarvis.json and replace the placeholder API key with your actual key
+## Provider yang Didukung
 
-### No Response from AI
-- Check your internet connection
-- Verify the API URL is correct
-- Ensure your API key has sufficient credits/quota
+Semua provider dengan format OpenAI Chat Completions, misalnya:
+
+- OpenRouter
+- Groq
+- Together AI
+- DeepSeek
+- HuggingFace Inference API
+- Azure OpenAI
+- Anyscale
+- Provider lokal (Ollama/LM Studio dengan endpoint OpenAI-compatible)
+
+Syarat: menerima body `{ model, messages, max_tokens, temperature }` dan mengembalikan `choices[0].message.content`.
+
+Lihat [`JARVIS_SETUP_GUIDE.md`](JARVIS_SETUP_GUIDE.md) untuk langkah per provider.
