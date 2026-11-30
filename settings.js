@@ -13,9 +13,10 @@ const settings = {
   // Isi angka (mis. 30) hanya kalau ingin memotong. Nilai ini berlaku untuk
   // AUDIO; durasi animasi diatur terpisah di bawah.
   soundStickerMaxSeconds: 0,
-  // Durasi animasi stiker (detik). WhatsApp membatasi animasi ~10 detik;
-  // audio tetap mengikuti durasi video penuh.
-  soundStickerAnimationSeconds: 10,
+  // Durasi animasi stiker (detik). 0 = ikut durasi video (sync dengan audio).
+  // Isi 10 kalau animasi panjang ternyata tidak mau diputar WhatsApp — tapi
+  // audio akan tetap panjang sehingga visual loop dan tidak sync.
+  soundStickerAnimationSeconds: 0,
   maxStoreMessages: 20,
   storeWriteInterval: 10000,
   description: "This is a bot for managing group commands and automating tasks.",

@@ -42,9 +42,9 @@ check('audio default: tanpa batas (0)', () => {
     assert.strictEqual(maxSoundSeconds(), 0);
 });
 
-check('animasi default: 10 detik', () => {
-    assert.strictEqual(settings.soundStickerAnimationSeconds, 10);
-    assert.strictEqual(maxAnimationSeconds(), 10);
+check('animasi default: ikut durasi video (sync)', () => {
+    assert.strictEqual(settings.soundStickerAnimationSeconds, 0);
+    assert.strictEqual(maxAnimationSeconds(), 0);
 });
 
 check('batas audio custom dipakai apa adanya', () => {
@@ -66,13 +66,13 @@ check('nilai audio tidak valid berarti tanpa batas', () => {
     assert.strictEqual(maxSoundSeconds(), 0);
 });
 
-check('nilai animasi tidak valid kembali ke 10 detik', () => {
+check('nilai animasi tidak valid berarti ikut video', () => {
     settings.soundStickerAnimationSeconds = 'abc';
-    assert.strictEqual(maxAnimationSeconds(), 10);
+    assert.strictEqual(maxAnimationSeconds(), 0);
     settings.soundStickerAnimationSeconds = 0;
-    assert.strictEqual(maxAnimationSeconds(), 10);
+    assert.strictEqual(maxAnimationSeconds(), 0);
     settings.soundStickerAnimationSeconds = -3;
-    assert.strictEqual(maxAnimationSeconds(), 10);
+    assert.strictEqual(maxAnimationSeconds(), 0);
 });
 
 check('angka ekstrem audio dibatasi pengaman 900 detik', () => {
