@@ -17,7 +17,7 @@ Module._load = function (request, ...rest) {
 };
 
 const settings = require(path.join(__dirname, '..', 'settings'));
-const { maxSoundSeconds, maxAnimationSeconds } = require(path.join(__dirname, '..', 'lib', 'soundSticker'));
+const { maxSoundSeconds, maxAnimationSeconds, maxStickerBytes } = require(path.join(__dirname, '..', 'lib', 'soundSticker'));
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'soundSticker.js'), 'utf8');
 
@@ -98,9 +98,17 @@ check('resolusi tetap 512x512 (syarat WhatsApp)', () => {
     assert.ok(!source.includes('size: 320'));
 });
 
-check('batas ukuran memakai 1 MB, quality yang turun', () => {
-    assert.ok(source.includes('MAX_STICKER_BYTES = 1024 * 1024'));
+check('batas ukuran animasi 16 MB', () => {
+    assert.strictEqual(settings.soundStickerMaxBytes, 16 * 1024 * 1024);
+    assert.strictEqual(maxStickerBytes(), 16 * 1024 * 1024);
     assert.ok(source.includes('ENCODE_QUALITIES'));
+});
+
+check('batas ukuran bisa diubah lewat settings', () => {
+    settings.soundStickerMaxBytes = 4 * 1024 * 1024;
+    assert.strictEqual(maxStickerBytes(), 4 * 1024 * 1024);
+    settings.soundStickerMaxBytes = 0;
+    assert.strictEqual(maxStickerBytes(), 16 * 1024 * 1024);
 });
 
 check('fps memakai fps asli video', () => {

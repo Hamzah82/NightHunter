@@ -17,6 +17,9 @@ const settings = {
   // Isi 10 kalau animasi panjang ternyata tidak mau diputar WhatsApp — tapi
   // audio akan tetap panjang sehingga visual loop dan tidak sync.
   soundStickerAnimationSeconds: 0,
+  // Batas ukuran animasi WebP sound sticker (byte). Default 16 MB.
+  // Ini batas ANIMASI; audio punya limit sendiri.
+  soundStickerMaxBytes: 16 * 1024 * 1024,
   maxStoreMessages: 20,
   storeWriteInterval: 10000,
   description: "This is a bot for managing group commands and automating tasks.",
