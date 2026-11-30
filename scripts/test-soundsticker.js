@@ -34,28 +34,28 @@ function check(name, fn) {
 
 console.log('Sound sticker duration tests');
 
-check('default dari settings.js adalah 20 detik', () => {
-    assert.strictEqual(settings.soundStickerMaxSeconds, 20);
-    assert.strictEqual(maxSoundSeconds(), 20);
+check('default: tanpa batas (0)', () => {
+    assert.strictEqual(settings.soundStickerMaxSeconds, 0);
+    assert.strictEqual(maxSoundSeconds(), 0);
 });
 
-check('nilai custom dipakai apa adanya', () => {
+check('batas custom dipakai apa adanya', () => {
     settings.soundStickerMaxSeconds = 35;
     assert.strictEqual(maxSoundSeconds(), 35);
 });
 
-check('nilai tidak valid jatuh ke default 20', () => {
-    settings.soundStickerMaxSeconds = 0;
-    assert.strictEqual(maxSoundSeconds(), 20);
+check('nilai tidak valid berarti tanpa batas', () => {
     settings.soundStickerMaxSeconds = 'abc';
-    assert.strictEqual(maxSoundSeconds(), 20);
+    assert.strictEqual(maxSoundSeconds(), 0);
     settings.soundStickerMaxSeconds = null;
-    assert.strictEqual(maxSoundSeconds(), 20);
+    assert.strictEqual(maxSoundSeconds(), 0);
+    settings.soundStickerMaxSeconds = -5;
+    assert.strictEqual(maxSoundSeconds(), 0);
 });
 
-check('nilai terlalu besar dibatasi 60 detik', () => {
-    settings.soundStickerMaxSeconds = 999;
-    assert.strictEqual(maxSoundSeconds(), 60);
+check('angka ekstrem dibatasi pengaman 900 detik', () => {
+    settings.soundStickerMaxSeconds = 99999;
+    assert.strictEqual(maxSoundSeconds(), 900);
 });
 
 check('nilai desimal dibulatkan minimal 1 detik', () => {
@@ -65,26 +65,36 @@ check('nilai desimal dibulatkan minimal 1 detik', () => {
     assert.strictEqual(maxSoundSeconds(), 13);
 });
 
-check('fps menyesuaikan durasi, bukan memotong durasi', () => {
+check('fps menyesuaikan durasi, durasi tidak dipotong', () => {
     assert.strictEqual(frameRateFor(6, 12), 12);
-    assert.strictEqual(frameRateFor(20, 12), 4);
-    assert.strictEqual(frameRateFor(60, 12), 3);
+    assert.strictEqual(frameRateFor(10, 12), 12);
+    assert.strictEqual(frameRateFor(20, 12), 6);
+    assert.strictEqual(frameRateFor(60, 12), 2);
+    assert.strictEqual(frameRateFor(300, 12), 1);
 });
 
-check('fps tidak pernah di bawah batas minimum', () => {
-    for (const seconds of [1, 5, 20, 60, 600]) {
-        assert.ok(frameRateFor(seconds, 12) >= 3, `fps ${seconds}s = ${frameRateFor(seconds, 12)}`);
+check('fps minimal 1, tidak pernah 0', () => {
+    for (const seconds of [1, 5, 20, 60, 300, 900]) {
+        const fps = frameRateFor(seconds, 12);
+        assert.ok(fps >= 1, `fps ${seconds}s = ${fps}`);
     }
 });
 
-check('tidak ada lagi hardcode batas 6 detik', () => {
+check('tidak ada lagi hardcode batas 6 detik sebagai durasi', () => {
     const fs = require('fs');
     const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'soundSticker.js'), 'utf8');
     assert.ok(!source.includes('SOUND_MAX_SECONDS'));
-    assert.ok(!/const SOUND_MAX_SECONDS/.test(source));
+    assert.ok(source.includes('soundStickerMaxSeconds'));
 });
 
-settings.soundStickerMaxSeconds = 20;
+check('jumlah frame terjaga di sekitar anggaran', () => {
+    for (const seconds of [6, 10, 20, 30, 60]) {
+        const frames = frameRateFor(seconds, 12) * seconds;
+        assert.ok(frames <= 130, `${seconds}s menghasilkan ${frames} frame`);
+    }
+});
+
+settings.soundStickerMaxSeconds = 0;
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

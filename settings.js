@@ -9,9 +9,10 @@ const settings = {
   giphyApiKey: process.env.GIPHY_API_KEY || '',
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   commandMode: "public",
-  // Durasi maksimal stiker video bersuara (detik). 0 / kosong = pakai default 20.
-  // Boleh dinaikkan sampai 60; makin panjang makin rendah fps/quality-nya.
-  soundStickerMaxSeconds: 20,
+  // Batas durasi stiker video bersuara (detik). 0 = ikut durasi video (default).
+  // Isi angka (mis. 30) hanya kalau ingin memotong. FPS turun otomatis untuk
+  // video panjang supaya ukuran file tetap di bawah batas WhatsApp.
+  soundStickerMaxSeconds: 0,
   maxStoreMessages: 20,
   storeWriteInterval: 10000,
   description: "This is a bot for managing group commands and automating tasks.",
