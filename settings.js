@@ -10,7 +10,8 @@ const settings = {
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   commandMode: "public",
   // Batas durasi stiker video bersuara (detik). 0 = ikut durasi video (default).
-  // Isi angka (mis. 30) hanya kalau ingin memotong. FPS tidak dibatasi.
+  // Isi angka (mis. 30) hanya kalau ingin memotong. FPS ikut video asli; yang
+  // diturunkan lebih dulu quality lalu resolusi agar stiker tetap bisa dirender.
   soundStickerMaxSeconds: 0,
   maxStoreMessages: 20,
   storeWriteInterval: 10000,

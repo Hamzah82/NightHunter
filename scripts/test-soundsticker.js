@@ -68,11 +68,18 @@ check('nilai desimal dibulatkan minimal 1 detik', () => {
     assert.strictEqual(maxSoundSeconds(), 13);
 });
 
-check('tidak ada filter fps di encode video', () => {
-    assert.ok(!/fps=/.test(source), 'masih ada filter fps= di source');
+check('fps memakai fps asli video, bukan angka tetap', () => {
+    assert.ok(source.includes('fps=${fps}'), 'filter fps harus memakai fps video');
+    assert.ok(!/fps=12|fps=8|fps=6/.test(source), 'masih ada fps hardcode');
     assert.ok(!source.includes('FRAME_BUDGET'));
-    assert.ok(!source.includes('ENCODE_PROFILES'));
     assert.ok(!source.includes('frameRateFor'));
+});
+
+check('ada batas ukuran dan profil penurunan quality', () => {
+    assert.ok(source.includes('MAX_STICKER_BYTES'));
+    assert.ok(source.includes('ENCODE_PROFILES'));
+    assert.ok(source.includes('quality: 15'), 'harus ada quality paling rendah');
+    assert.ok(source.includes('size: 256'), 'harus ada resolusi cadangan');
 });
 
 check('tidak ada lagi hardcode durasi 6 detik sebagai batas', () => {
