@@ -111,7 +111,7 @@ async function helpCommand(sock, chatId, message) {
 ║ ➤ .blur <image>
 ║ ➤ .simage <reply to sticker>
 ║ ➤ .sticker <reply to image/video>
-║    ↳ video with audio = sound sticker 🔊
+║    ↳ video with audio = sound sticker 🔊 (durasi penuh, ikut settings)
 ║ ➤ .removebg / .rmbg / .nobg
 ║ ➤ .remini / .enhance / .upscale
 ║ ➤ .crop <reply to image>
