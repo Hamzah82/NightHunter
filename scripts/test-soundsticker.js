@@ -5,6 +5,7 @@
  * keduanya di-stub di sini.
  */
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 const Module = require('module');
 
@@ -16,7 +17,9 @@ Module._load = function (request, ...rest) {
 };
 
 const settings = require(path.join(__dirname, '..', 'settings'));
-const { maxSoundSeconds, frameRateFor } = require(path.join(__dirname, '..', 'lib', 'soundSticker'));
+const { maxSoundSeconds } = require(path.join(__dirname, '..', 'lib', 'soundSticker'));
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'soundSticker.js'), 'utf8');
 
 let passed = 0;
 let failed = 0;
@@ -65,33 +68,21 @@ check('nilai desimal dibulatkan minimal 1 detik', () => {
     assert.strictEqual(maxSoundSeconds(), 13);
 });
 
-check('fps menyesuaikan durasi, durasi tidak dipotong', () => {
-    assert.strictEqual(frameRateFor(6, 12), 12);
-    assert.strictEqual(frameRateFor(10, 12), 12);
-    assert.strictEqual(frameRateFor(20, 12), 6);
-    assert.strictEqual(frameRateFor(60, 12), 2);
-    assert.strictEqual(frameRateFor(300, 12), 1);
+check('tidak ada filter fps di encode video', () => {
+    assert.ok(!/fps=/.test(source), 'masih ada filter fps= di source');
+    assert.ok(!source.includes('FRAME_BUDGET'));
+    assert.ok(!source.includes('ENCODE_PROFILES'));
+    assert.ok(!source.includes('frameRateFor'));
 });
 
-check('fps minimal 1, tidak pernah 0', () => {
-    for (const seconds of [1, 5, 20, 60, 300, 900]) {
-        const fps = frameRateFor(seconds, 12);
-        assert.ok(fps >= 1, `fps ${seconds}s = ${fps}`);
-    }
-});
-
-check('tidak ada lagi hardcode batas 6 detik sebagai durasi', () => {
-    const fs = require('fs');
-    const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'soundSticker.js'), 'utf8');
+check('tidak ada lagi hardcode durasi 6 detik sebagai batas', () => {
     assert.ok(!source.includes('SOUND_MAX_SECONDS'));
     assert.ok(source.includes('soundStickerMaxSeconds'));
 });
 
-check('jumlah frame terjaga di sekitar anggaran', () => {
-    for (const seconds of [6, 10, 20, 30, 60]) {
-        const frames = frameRateFor(seconds, 12) * seconds;
-        assert.ok(frames <= 130, `${seconds}s menghasilkan ${frames} frame`);
-    }
+check('durasi tidak dipotong saat settings = 0', () => {
+    settings.soundStickerMaxSeconds = 0;
+    assert.strictEqual(maxSoundSeconds(), 0, '0 harus berarti tanpa batas');
 });
 
 settings.soundStickerMaxSeconds = 0;
