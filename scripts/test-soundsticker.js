@@ -115,8 +115,15 @@ check('fps memakai fps asli video, mentok 30', () => {
     assert.ok(source.includes('fps=${fps}'));
     assert.ok(source.includes('MAX_FPS = 30'));
     assert.ok(source.includes('Math.min(MAX_FPS, sourceFps)'));
-    assert.ok(!source.includes('reducedFps'), 'fps tidak boleh diturunkan');
     assert.ok(!/fps=12|fps=8|fps=6/.test(source));
+});
+
+check('fps baru turun setelah quality terendah, bertahap 5', () => {
+    assert.ok(source.includes('FPS_STEP = 5'));
+    assert.ok(source.includes('reducedFps - FPS_STEP'));
+    const quality = source.indexOf('ENCODE_QUALITIES.length - 1');
+    const reduce = source.indexOf('reducedFps - FPS_STEP');
+    assert.ok(quality !== -1 && reduce > quality, 'penurunan fps harus setelah quality habis');
 });
 
 check('tidak ada lagi hardcode durasi 6 detik sebagai batas', () => {
