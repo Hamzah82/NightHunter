@@ -111,8 +111,11 @@ check('batas ukuran bisa diubah lewat settings', () => {
     assert.strictEqual(maxStickerBytes(), 1024 * 1024);
 });
 
-check('fps memakai fps asli video', () => {
+check('fps memakai fps asli video, mentok 30', () => {
     assert.ok(source.includes('fps=${fps}'));
+    assert.ok(source.includes('MAX_FPS = 30'));
+    assert.ok(source.includes('Math.min(MAX_FPS, sourceFps)'));
+    assert.ok(!source.includes('reducedFps'), 'fps tidak boleh diturunkan');
     assert.ok(!/fps=12|fps=8|fps=6/.test(source));
 });
 
