@@ -33,6 +33,19 @@ function isRealOwner(message, senderId) {
     return owner !== '' && normalizePhone(senderId) === owner;
 }
 
+// Backup `full` hanya boleh dikirim ke chat pribadi owner sendiri
+// ("Message Yourself" / Catatan Pribadi). Di grup atau DM orang lain isinya
+// (session WhatsApp + API key) bisa dibaca pihak yang tidak berhak.
+function isSelfChat(chatId) {
+    const value = String(chatId || '');
+    if (value.endsWith('@g.us') || value.endsWith('@broadcast')) return false;
+
+    const owner = normalizePhone(settings.ownerNumber);
+    if (owner === '') return false;
+
+    return normalizePhone(value) === owner;
+}
+
 function nowWib() {
     try {
         return new Date().toLocaleString('id-ID', {
@@ -60,6 +73,18 @@ async function backupCommand(sock, chatId, message, senderId, args) {
                 '🔒 Opsi `full`/`all` berisi session WhatsApp dan API key, ' +
                 'jadi hanya owner asli yang bisa memakainya (sudo tidak).\n\n' +
                 'Gunakan `.backup` atau `.backup media`.'
+        }, { quoted: message });
+        return;
+    }
+
+    if (includeSecrets && !isSelfChat(chatId)) {
+        await sock.sendMessage(chatId, {
+            text:
+                '🔒 `.backup full` hanya boleh di chat pribadi owner ' +
+                '(“Message Yourself” / Catatan Pribadi).\n\n' +
+                'Backup ini berisi `session/` (kredensial WhatsApp) dan API key, ' +
+                'jadi tidak boleh dikirim ke grup atau ke chat orang lain.\n\n' +
+                'Pakai `.backup` atau `.backup media` kalau ingin dari chat ini.'
         }, { quoted: message });
         return;
     }
@@ -133,4 +158,4 @@ async function backupCommand(sock, chatId, message, senderId, args) {
     }
 }
 
-module.exports = { backupCommand, isRealOwner, DEFAULT_MAX_BYTES };
+module.exports = { backupCommand, isRealOwner, isSelfChat, DEFAULT_MAX_BYTES };

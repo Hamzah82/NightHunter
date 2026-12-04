@@ -154,6 +154,80 @@ function makeFixture() {
         });
     }
 
+    // --- Izin command (butuh dependency runtime: dotenv) -------------------
+    let backupCommand = null;
+    let settings = null;
+    try {
+        ({ backupCommand } = require('../commands/backup'));
+        settings = require('../settings');
+    } catch (error) {
+        console.log(`  SKIP  uji izin command (${String(error.message).split('\n')[0]})`);
+    }
+
+    if (backupCommand) {
+        const owner = String(settings.ownerNumber || '').replace(/\D/g, '');
+        const stranger = '628111111111@s.whatsapp.net';
+        const otherDm = '628999999999@s.whatsapp.net';
+        const group = '120363000000000000@g.us';
+        const selfChat = `${owner}@s.whatsapp.net`;
+        const msg = { key: { remoteJid: '', id: 'T', fromMe: false }, message: {} };
+
+        const run = async (chatId, senderId, args) => {
+            const calls = [];
+            const sock = {
+                async sendMessage(to, content) {
+                    calls.push({ to, content });
+                    return {};
+                },
+                async groupMetadata() {
+                    return { participants: [] };
+                }
+            };
+            await backupCommand(sock, chatId, msg, senderId, args);
+            return calls;
+        };
+
+        const isDoc = (calls) => calls.some(call => call.content.document);
+
+        await checkAsync('user biasa tidak bisa .backup', async () => {
+            const calls = await run(otherDm, stranger, '');
+            assert.strictEqual(isDoc(calls), false);
+            assert.ok(calls.some(call => /khusus owner/i.test(call.content.text || '')));
+        });
+
+        await checkAsync('owner .backup full ditolak di grup', async () => {
+            const calls = await run(group, selfChat, 'full');
+            assert.strictEqual(isDoc(calls), false);
+            assert.ok(calls.some(call => /chat pribadi owner/i.test(call.content.text || '')));
+        });
+
+        await checkAsync('owner .backup full ditolak di DM orang lain', async () => {
+            const calls = await run(otherDm, selfChat, 'all');
+            assert.strictEqual(isDoc(calls), false);
+            assert.ok(calls.some(call => /chat pribadi owner/i.test(call.content.text || '')));
+        });
+
+        await checkAsync('isSelfChat hanya benar untuk chat owner', async () => {
+            const { isSelfChat } = require('../commands/backup');
+            assert.strictEqual(isSelfChat(selfChat), true);
+            assert.strictEqual(isSelfChat(group), false);
+            assert.strictEqual(isSelfChat(otherDm), false);
+            assert.strictEqual(isSelfChat('status@broadcast'), false);
+        });
+
+        if (!jszip) {
+            console.log('  SKIP  pengiriman .backup full di self chat (jszip belum terpasang)');
+        } else {
+            await checkAsync('owner .backup full boleh di chat pribadi', async () => {
+                const calls = await run(selfChat, selfChat, 'full');
+                const doc = calls.find(call => call.content.document);
+                assert.ok(doc, 'dokumen backup tidak terkirim');
+                assert.strictEqual(doc.to, selfChat);
+                assert.strictEqual(doc.content.mimetype, 'application/zip');
+            });
+        }
+    }
+
     try { fs.rmSync(root, { recursive: true, force: true }); } catch {}
 
     console.log(`\n${passed} passed, ${failed} failed`);
