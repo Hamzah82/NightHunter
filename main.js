@@ -113,6 +113,7 @@ function runUpdateCheck(sock, options) {
 }
 
 const { takeCommand, resolveTakeSelection } = require('./commands/take');
+const { backupCommand } = require('./commands/backup');
 const { getPending, clearPending } = require('./lib/pendingSelection');
 const { saveCommand, getCommand, notesCommand } = require('./commands/save');
 const repackCommand = require('./commands/repack');
@@ -384,7 +385,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
         const isAdminCommand = adminCommands.some(cmd => userMessage.startsWith(cmd));
 
         // List of owner commands
-        const ownerCommands = ['.mode', '.autostatus', '.antidelete', '.cleartmp', '.setpp', '.clearsession', '.areact', '.autoreact', '.autotyping', '.autoread', '.pmblocker', '.clonegb', '.save', '.get', '.notes', '.blocklist', '.unblock', '.take', '.ai', '.checkupdate', '.cekupdate', '.update', '.settings'];
+        const ownerCommands = ['.mode', '.autostatus', '.antidelete', '.cleartmp', '.setpp', '.clearsession', '.areact', '.autoreact', '.autotyping', '.autoread', '.pmblocker', '.clonegb', '.save', '.get', '.notes', '.blocklist', '.unblock', '.take', '.ai', '.checkupdate', '.cekupdate', '.update', '.settings', '.backup'];
         const isOwnerCommand = ownerCommands.some(cmd => userMessage.startsWith(cmd));
 
         let isSenderAdmin = false;
@@ -918,6 +919,12 @@ async function handleMessages(sock, messageUpdate, printLog) {
                 await stickerTelegramCommand(sock, chatId, message);
                 break;
 
+            case userMessage.startsWith('.backup'):
+                {
+                    const backupArgs = rawText.slice(7).trim();
+                    await backupCommand(sock, chatId, message, senderId, backupArgs);
+                }
+                break;
             case userMessage.startsWith('.take'):
                 {
                     const takeArgs = rawText.slice(5).trim();

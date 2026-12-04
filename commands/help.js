@@ -78,6 +78,7 @@ async function helpCommand(sock, chatId, message) {
 ║ ➤ .clearsession / .clearsesi
 ║ ➤ .antidelete
 ║ ➤ .cleartmp
+║ ➤ .backup [media|full|all]
 ║ ➤ .update
 ║ ➤ .settings
 ║ ➤ .setpp <reply to image>

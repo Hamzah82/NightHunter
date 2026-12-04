@@ -15,7 +15,8 @@
     "test": "node scripts/syntax-check.js",
     "test:update": "node scripts/test-update-check.js",
     "test:anticall": "node scripts/test-anticall.js",
-    "test:soundsticker": "node scripts/test-soundsticker.js"
+    "test:soundsticker": "node scripts/test-soundsticker.js",
+    "test:backup": "node scripts/test-backup.js"
   },
   "keywords": [
     "whatsapp-bot"
