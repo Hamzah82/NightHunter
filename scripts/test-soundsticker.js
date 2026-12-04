@@ -118,12 +118,22 @@ check('fps memakai fps asli video, mentok 30', () => {
     assert.ok(!/fps=12|fps=8|fps=6/.test(source));
 });
 
-check('fps baru turun setelah quality terendah, bertahap 5', () => {
+check('urutan: kompresi -> quality -> fps', () => {
+    const compression = source.indexOf('Tahap 1 - kompresi');
+    const quality = source.indexOf('Tahap 2 - quality');
+    const fps = source.indexOf('Tahap 3 - fps');
+
+    assert.ok(compression !== -1, 'tahap kompresi tidak ada');
+    assert.ok(quality > compression, 'quality harus setelah kompresi');
+    assert.ok(fps > quality, 'fps harus setelah quality');
     assert.ok(source.includes('FPS_STEP = 5'));
-    assert.ok(source.includes('reducedFps - FPS_STEP'));
-    const quality = source.indexOf('ENCODE_QUALITIES.length - 1');
-    const reduce = source.indexOf('reducedFps - FPS_STEP');
-    assert.ok(quality !== -1 && reduce > quality, 'penurunan fps harus setelah quality habis');
+});
+
+check('tahap kompresi memakai alpha quality dan preset', () => {
+    assert.ok(source.includes('alphaQuality'));
+    assert.ok(source.includes("'-alpha_quality'"));
+    assert.ok(source.includes("'-compression_level', '6'"));
+    assert.ok(source.includes('COMPRESSION_STEPS'));
 });
 
 check('tidak ada lagi hardcode durasi 6 detik sebagai batas', () => {
