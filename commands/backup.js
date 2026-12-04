@@ -21,6 +21,18 @@ function parseArgs(args) {
     };
 }
 
+function normalizePhone(value) {
+    return String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+}
+
+// `full`/`all` membawa session WhatsApp dan API key, jadi hanya owner asli
+// yang boleh memintanya — sudo pun tidak.
+function isRealOwner(message, senderId) {
+    if (message?.key?.fromMe) return true;
+    const owner = normalizePhone(settings.ownerNumber);
+    return owner !== '' && normalizePhone(senderId) === owner;
+}
+
 function nowWib() {
     try {
         return new Date().toLocaleString('id-ID', {
@@ -41,6 +53,16 @@ async function backupCommand(sock, chatId, message, senderId, args) {
     }
 
     const { includeMedia, includeSecrets } = parseArgs(args);
+
+    if (includeSecrets && !isRealOwner(message, senderId)) {
+        await sock.sendMessage(chatId, {
+            text:
+                '🔒 Opsi `full`/`all` berisi session WhatsApp dan API key, ' +
+                'jadi hanya owner asli yang bisa memakainya (sudo tidak).\n\n' +
+                'Gunakan `.backup` atau `.backup media`.'
+        }, { quoted: message });
+        return;
+    }
 
     await setReaction(sock, chatId, message, '⏳');
 
@@ -111,4 +133,4 @@ async function backupCommand(sock, chatId, message, senderId, args) {
     }
 }
 
-module.exports = { backupCommand, DEFAULT_MAX_BYTES };
+module.exports = { backupCommand, isRealOwner, DEFAULT_MAX_BYTES };
